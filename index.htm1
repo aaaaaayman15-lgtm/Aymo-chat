@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080808">
+<title>AYMOO CHAT</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;
+background:#080808;
+color:#eee;
+font-family:Arial,sans-serif;
+}
+:root{
+--gold:#d6b15c;
+--dark:#111;
+}
+header{
+text-align:center;
+padding:25px 10px;
+background:#100d08;
+border-bottom:1px solid var(--gold);
+}
+.logo{
+font-size:30px;
+font-weight:bold;
+color:var(--gold);
+letter-spacing:2px;
+}
+.subtitle{color:#a99566;font-size:12px;margin-top:8px}
+main{max-width:650px;margin:25px auto;padding:12px}
+.card{
+background:linear-gradient(145deg,#191919,#0c0c0c);
+border:1px solid #55421f;
+border-radius:15px;
+padding:20px;
+margin-bottom:16px;
+}
+h2,h3{color:var(--gold)}
+input{
+width:100%;
+padding:14px;
+margin:8px 0;
+background:#090909;
+border:1px solid #574523;
+border-radius:8px;
+color:white;
+font-size:15px;
+}
+button{
+width:100%;
+padding:13px;
+margin:6px 0;
+border:0;
+border-radius:8px;
+background:linear-gradient(135deg,#e7ce85,#a77c2e);
+color:#171006;
+font-weight:bold;
+font-size:15px;
+cursor:pointer;
+}
+.secondary{
+background:#252019;
+border:1px solid var(--gold);
+color:var(--gold);
+}
+.danger{
+background:#401c1c;
+color:white;
+}
+.hidden{display:none!important}
+.center{text-align:center}
+.gold{color:var(--gold)}
+.muted{color:#aaa;font-size:13px}
+.item{
+padding:13px;
+margin:9px 0;
+background:#1a1813;
+border:1px solid #40351e;
+border-radius:10px;
+}
+#messages{
+height:300px;
+overflow:auto;
+background:#080808;
+border:1px solid #51401f;
+padding:12px;
+border-radius:10px;
+}
+.message{
+background:#302719;
+padding:10px;
+border-radius:10px;
+margin:8px 0;
+max-width:85%;
+overflow-wrap:anywhere;
+}
+.mine{
+margin-right:auto;
+background:#49381b;
+}
+.small{font-size:11px;color:#aaa}
+.status{
+color:var(--gold);
+font-size:13px;
+margin-top:10px;
+white-space:pre-wrap;
+}
+footer{
+text-align:center;
+padding:20px;
+color:#806b3c;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<div class="logo">𓂀 AYMOO CHAT 𓋹</div>
+<div class="subtitle">مملكتك الخاصة للتواصل</div>
+</header>
+
+<main>
+
+<!-- LOGIN -->
+<section id="login" class="card center">
+<h2>مرحباً بك في Aymoo</h2>
+<p class="muted">تسجيل الدخول</p>
+
+<input id="email" type="email" placeholder="البريد الإلكتروني">
+<input id="password" type="password" placeholder="كلمة المرور">
+
+<button onclick="login()">دخول</button>
+<button class="secondary" onclick="page('register')">
+إنشاء حساب جديد
+</button>
+<div id="loginStatus" class="status"></div>
+</section>
+
+<!-- REGISTER -->
+<section id="register" class="card center hidden">
+<h2>إنشاء حساب جديد</h2>
+
+<input id="name" placeholder="الاسم">
+<input id="newEmail" type="email" placeholder="البريد الإلكتروني">
+<input id="newPassword" type="password" placeholder="كلمة المرور">
+
+<button onclick="register()">إنشاء الحساب</button>
+<button class="secondary" onclick="page('login')">
+رجوع
+</button>
+<div id="registerStatus" class="status"></div>
+</section>
+
+<!-- WAITING -->
+<section id="waiting" class="card center hidden">
+<h2>⏳ طلبك قيد المراجعة</h2>
+<p>انتظر موافقة مالك التطبيق.</p>
+<button class="secondary" onclick="logout()">خروج</button>
+</section>
+
+<!-- REJECTED -->
+<section id="rejected" class="card center hidden">
+<h2>لم تتم الموافقة على طلبك</h2>
+<button class="secondary" onclick="logout()">خروج</button>
+</section>
+
+<!-- HOME -->
+<section id="home" class="hidden">
+
+<div class="card center">
+<h2>𓂀 أهلاً بك</h2>
+<h3 id="welcome"></h3>
+<div id="role"></div>
+</div>
+
+<!-- OWNER -->
+<div id="owner" class="card hidden">
+<h2>👑 لوحة تحكم المالك</h2>
+
+<h3>طلبات الانضمام</h3>
+<div id="requests">جاري التحميل...</div>
+
+<hr>
+
+<h3>إنشاء مجموعة</h3>
+<input id="groupName" placeholder="اسم المجموعة">
+<div id="members"></div>
+
+<button onclick="createGroup()">إنشاء المجموعة</button>
+
+<div id="ownerStatus" class="status"></div>
+</div>
+
+<!-- GROUPS -->
+<div class="card">
+<h2>مجموعاتي</h2>
+<div id="groups">جاري التحميل...</div>
+</div>
+
+<!-- CHAT -->
+<div id="chat" class="card hidden">
+<h2 id="chatName">المحادثة</h2>
+<div id="messages"></div>
+<input id="messageInput" placeholder="اكتب رسالتك...">
+<button onclick="sendMessage()">إرسال</button>
+<div id="chatStatus" class="status"></div>
+</div>
+
+<button class="secondary" onclick="logout()">تسجيل الخروج</button>
+</section>
+
+</main>
+
+<footer>AYMOO CHAT • PHARAOH EDITION</footer>
+
+<script>
+"use strict";
+
+/* بيانات الاتصال */
+const SUPABASE_URL =
+"https://gqvzxutbdvygbagxaydd.supabase.co";
+
+const SUPABASE_KEY =
+"sb_publishable_lyPwopA_I94KXS007SI23w_ps18i-NK";
+
+const db = window.supabase.createClient(
+SUPABASE_URL,
+SUPABASE_KEY
+);
+
+let user = null;
+let profile = null;
+let group = null;
+
+function page(id){
+["login","register","waiting","rejected","home"].forEach(x=>{
+document.getElementById(x).classList.add("hidden");
+});
+document.getElementById(id).classList.remove("hidden");
+}
+
+function msg(id,text){
+document.getElementById(id).textContent=text;
+}
+
+function el(tag,text,className){
+const e=document.createElement(tag);
+e.textContent=text||"";
+if(className)e.className=className;
+return e;
+}
+
+/* إنشاء حساب */
+
+async function register(){
+
+const name=document.getElementById("name").value.trim();
+const email=document.getElementById("newEmail").value.trim();
+const password=document.getElementById("newPassword").value;
+
+if(!name||!email||password.length<8){
+msg("registerStatus","أكمل البيانات وكلمة المرور يجب أن تكون 8 أحرف على الأقل.");
+return;
+}
+
+const {error}=await db.auth.signUp({
+email,
+password,
+options:{data:{display_name:name}}
+});
+
+if(error){
+msg("registerStatus",error.message);
+return;
+}
+
+msg("registerStatus",
+"تم التسجيل. افحص بريدك لتأكيد الحساب إن طُلب منك ذلك، ثم سجّل الدخول."
+);
+}
+
+/* تسجيل الدخول */
+
+async function login(){
+
+const email=document.getElementById("email").value.trim();
+const password=document.getElementById("password").value;
+
+if(!email||!password){
+msg("loginStatus","اكتب البريد وكلمة المرور.");
+return;
+}
+
+const {error}=await db.auth.signInWithPassword({
+email,password
+});
+
+if(error){
+msg("loginStatus",error.message);
+return;
+}
+
+await loadAccount();
+}
+
+/* تحميل الحساب */
+
+async function loadAccount(){
+
+const {data,error}=await db.auth.getUser();
+
+if(error||!data.user){
+page("login");
+return;
+}
+
+user=data.user;
+
+const result=await db
+.from("profiles")
+.select("*")
+.eq("id",user.id)
+.single();
+
+if(result.error||!result.data){
+page("login");
+msg("loginStatus",
+"تعذر تحميل بيانات الحساب. راجع إعداد جدول profiles."
+);
+return;
+}
+
+profile=result.data;
+
+if(profile.status==="pending"){
+page("waiting");
+return;
+}
+
+if(profile.status==="rejected"){
+page("rejected");
+return;
+}
+
+if(profile.status!=="approved"){
+page("waiting");
+return;
+}
+
+page("home");
+
+document.getElementById("welcome").textContent=
+profile.display_name||"عضو Aymoo";
+
+document.getElementById("role").textContent=
+profile.role==="owner"?"👑 مالك التطبيق":"عضو";
+
+if(profile.role==="owner"){
+document.getElementById("owner").classList.remove("hidden");
+await loadRequests();
+await loadMembers();
+}else{
+document.getElementById("owner").classList.add("hidden");
+}
+
+await loadGroups();
+}
+
+/* طلبات الانضمام */
+
+async function loadRequests(){
+
+const box=document.getElementById("requests");
+
+const {data,error}=await db
+.from("profiles")
+.select("id,display_name")
+.eq("status","pending");
+
+if(error){
+box.textContent=error.message;
+return;
+}
+
+box.replaceChildren();
+
+if(!data.length){
+box.textContent="لا توجد طلبات جديدة.";
+return;
+}
+
+data.forEach(p=>{
+
+const item=el("div","","item");
+item.append(el("h3",p.display_name||"عضو جديد"));
+
+const accept=el("button","قبول العضو");
+accept.onclick=()=>changeStatus(p.id,"approved");
+
+const reject=el("button","رفض الطلب","danger");
+reject.onclick=()=>changeStatus(p.id,"rejected");
+
+item.append(accept,reject);
+box.append(item);
+
+});
+}
+
+async function changeStatus(id,status){
+
+if(profile.role!=="owner")return;
+
+const {error}=await db
+.from("profiles")
+.update({status})
+.eq("id",id);
+
+if(error){
+msg("ownerStatus",error.message);
+return;
+}
+
+msg("ownerStatus","تم تحديث الطلب.");
+await loadRequests();
+await loadMembers();
+}
+
+/* الأعضاء */
+
+async function loadMembers(){
+
+const box=document.getElementById("members");
+
+const {data,error}=await db
+.from("profiles")
+.select("id,display_name")
+.eq("status","approved");
+
+if(error){
+box.textContent=error.message;
+return;
+}
+
+box.replaceChildren();
+
+data.forEach(p=>{
+
+if(p.id===user.id)return;
+
+const label=el("label","","item");
+
+const check=document.createElement("input");
+check.type="checkbox";
+check.value=p.id;
+check.style.width="auto";
+
+label.append(check);
+label.append(document.createTextNode(
+" "+(p.display_name||"عضو")
+));
+
+box.append(label);
+
+});
+}
+
+/* إنشاء مجموعة */
+
+async function createGroup(){
+
+if(profile.role!=="owner")return;
+
+const name=document.getElementById("groupName").value.trim();
+
+if(!name){
+msg("ownerStatus","اكتب اسم المجموعة.");
+return;
+}
+
+const {data,error}=await db
+.from("groups")
+.insert({name})
+.select()
+.single();
+
+if(error){
+msg("ownerStatus",error.message);
+return;
+}
+
+const selected=[
+...document.querySelectorAll("#members input:checked")
+].map(x=>({
+group_id:data.id,
+user_id:x.value
+}));
+
+selected.push({
+group_id:data.id,
+user_id:user.id
+});
+
+const {error:memberError}=await db
+.from("group_members")
+.insert(selected);
+
+if(memberError){
+msg("ownerStatus",
+"تم إنشاء المجموعة، لكن تعذرت إضافة الأعضاء: "+memberError.message
+);
+return;
+}
+
+document.getElementById("groupName").value="";
+
+await loadGroups();
+
+msg("ownerStatus","تم إنشاء المجموعة بنجاح.");
+}
+
+/* تحميل المجموعات */
+
+async function loadGroups(){
+
+const box=document.getElementById("groups");
+
+const {data,error}=await db
+.from("groups")
+.select("*")
+.order("created_at",{ascending:false});
+
+if(error){
+box.textContent=error.message;
+return;
+}
+
+box.replaceChildren();
+
+if(!data.length){
+box.textContent="لا توجد مجموعات.";
+return;
+}
+
+data.forEach(g=>{
+
+const item=el("div","","item");
+item.append(el("h3","👥 "+g.name));
+
+const button=el("button","فتح المجموعة");
+button.onclick=()=>openGroup(g);
+
+item.append(button);
+box.append(item);
+
+});
+}
+
+/* فتح المحادثة */
+
+async function openGroup(g){
+
+group=g;
+
+document.getElementById("chatName").textContent=g.name;
+document.getElementById("chat").classList.remove("hidden");
+
+await loadMessages();
+
+}
+
+/* الرسائل */
+
+async function loadMessages(){
+
+if(!group)return;
+
+const {data,error}=await db
+.from("messages")
+.select("*")
+.eq("group_id",group.id)
+.order("created_at",{ascending:true})
+.limit(100);
+
+if(error){
+msg("chatStatus",error.message);
+return;
+}
+
+const box=document.getElementById("messages");
+box.replaceChildren();
+
+data.forEach(m=>{
+
+const mine=m.sender_id===user.id;
+
+const bubble=el(
+"div",
+"",
+"message"+(mine?" mine":"")
+);
+
+bubble.append(el("div",m.content));
+
+const time=new Date(m.created_at)
+.toLocaleTimeString("ar-EG");
+
+bubble.append(el("div",time,"small"));
+
+box.append(bubble);
+
+});
+
+box.scrollTop=box.scrollHeight;
+
+}
+
+/* إرسال رسالة */
+
+async function sendMessage(){
+
+if(!group)return;
+
+const input=document.getElementById("messageInput");
+const content=input.value.trim();
+
+if(!content)return;
+
+const {error}=await db
+.from("messages")
+.insert({
+group_id:group.id,
+sender_id:user.id,
+content
+});
+
+if(error){
+msg("chatStatus",error.message);
+return;
+}
+
+input.value="";
+await loadMessages();
+
+}
+
+/* الخروج */
+
+async function logout(){
+
+await db.auth.signOut();
+
+user=null;
+profile=null;
+group=null;
+
+page("login");
+
+}
+
+/* استعادة الجلسة */
+
+db.auth.onAuthStateChange((event)=>{
+if(event==="SIGNED_IN"){
+setTimeout(loadAccount,300);
+}
+});
+
+loadAccount();
+
+</script>
+</body>
+</html>
