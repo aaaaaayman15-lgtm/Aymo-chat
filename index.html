@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aymoo Chat</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;
+background:#080e12;
+color:white;
+font-family:Arial,sans-serif;
+}
+header{
+background:#111b21;
+padding:20px;
+text-align:center;
+border-bottom:1px solid #26353d;
+}
+header h1{color:#25d366;margin:0}
+.container{
+max-width:450px;
+margin:35px auto;
+padding:20px;
+}
+.box{
+background:#111b21;
+padding:25px;
+border-radius:15px;
+margin-bottom:20px;
+}
+h2{text-align:center}
+input,button{
+width:100%;
+padding:14px;
+margin:8px 0;
+border-radius:8px;
+border:1px solid #35464e;
+font-size:16px;
+}
+input{background:#202c33;color:white}
+button{
+background:#25d366;
+color:#071b12;
+border:0;
+font-weight:bold;
+cursor:pointer;
+}
+.secondary{background:#263b45;color:white}
+.hidden{display:none}
+#message{color:#25d366;text-align:center}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>AYMOO CHAT</h1>
+<p>دردشتك الخاصة ❤️</p>
+</header>
+
+<div class="container">
+
+<div class="box" id="auth">
+<h2>أهلاً بيك في Aymoo Chat</h2>
+
+<input id="name" placeholder="اسمك">
+<input id="email" type="email" placeholder="البريد الإلكتروني">
+<input id="password" type="password" placeholder="كلمة المرور">
+
+<button onclick="signup()">إنشاء حساب</button>
+<button class="secondary" onclick="login()">تسجيل الدخول</button>
+
+<p id="message"></p>
+</div>
+
+<div class="box hidden" id="waiting">
+<h2>طلبك قيد المراجعة ⏳</h2>
+<p>حسابك اتسجل بنجاح. انتظر موافقة مالك التطبيق.</p>
+<button class="secondary" onclick="logout()">تسجيل الخروج</button>
+</div>
+
+<div class="box hidden" id="home">
+<h2>مرحباً بك في Aymoo Chat</h2>
+<p id="welcome"></p>
+<div id="ownerPanel" class="hidden">
+<h3>طلبات الانضمام 👑</h3>
+<div id="requests"></div>
+</div>
+<h3>مجموعاتي</h3>
+<div id="groups"></div>
+<button class="secondary" onclick="logout()">تسجيل الخروج</button>
+</div>
+
+</div>
+
+<script>
+const SUPABASE_URL = "ضع_رابط_مشروعك";
+const SUPABASE_KEY = "ضع_مفتاح_anon_public";
+
+const db = window.supabase.createClient(
+SUPABASE_URL,
+SUPABASE_KEY
+);
+
+function msg(t){
+document.getElementById("message").textContent=t;
+}
+
+async function signup(){
+const name=document.getElementById("name").value.trim();
+const email=document.getElementById("email").value.trim();
+const password=document.getElementById("password").value;
+
+if(!name||!email||password.length<6){
+msg("اكتب بياناتك بشكل صحيح");
+return;
+}
+
+const {error}=await db.auth.signUp({
+email,password,
+options:{data:{display_name:name}}
+});
+
+if(error){msg(error.message);return;}
+
+msg("تم التسجيل! انتظر موافقة المالك.");
+}
+
+async function login(){
+const email=document.getElementById("email").value.trim();
+const password=document.getElementById("password").value;
+
+const {error}=await db.auth.signInWithPassword({
+email,password
+});
+
+if(error){msg(error.message);return;}
+
+await checkUser();
+}
+
+async function logout(){
+await db.auth.signOut();
+location.reload();
+}
+
+async function checkUser(){
+const {data:{user}}=await db.auth.getUser();
+
+if(!user)return;
+
+const {data:profile,error}=await db
+.from("profiles")
+.select("*")
+.eq("id",user.id)
+.single();
+
+if(error){
+msg("تعذر تحميل الحساب");
+return;
+}
+
+document.getElementById("auth").classList.add("hidden");
+
+if(profile.status!=="approved"){
+document.getElementById("waiting").classList.remove("hidden");
+return;
+}
+
+document.getElementById("home").classList.remove("hidden");
+document.getElementById("welcome").textContent=
+"أهلاً "+(profile.display_name||"بك");
+
+if(profile.role==="owner"){
+document.getElementById("ownerPanel").classList.remove("hidden");
+loadRequests();
+}
+
+loadGroups();
+}
+
+async function loadRequests(){
+const {data,error}=await db
+.from("profiles")
+.select("*")
+.eq("status","pending");
+
+if(error)return;
+
+const box=document.getElementById("requests");
+box.innerHTML="";
+
+data.forEach(p=>{
+const div=document.createElement("div");
+div.className="box";
+
+const title=document.createElement("p");
+title.textContent=p.display_name||"عضو جديد";
+
+const email=document.createElement("p");
+email.textContent="حساب جديد";
+
+const accept=document.createElement("button");
+accept.textContent="قبول";
+accept.onclick=()=>approve(p.id);
+
+const reject=document.createElement("button");
+reject.textContent="رفض";
+reject.className="secondary";
+reject.onclick=()=>rejectUser(p.id);
+
+div.append(title,email,accept,reject);
+box.appendChild(div);
+});
+}
+
+async function approve(id){
+const {error}=await db.from("profiles")
+.update({status:"approved"})
+.eq("id",id);
+
+if(error){alert(error.message);return;}
+loadRequests();
+}
+
+async function rejectUser(id){
+const {error}=await db.from("profiles")
+.update({status:"rejected"})
+.eq("id",id);
+
+if(error){alert(error.message);return;}
+loadRequests();
+}
+
+async function loadGroups(){
+const {data,error}=await db.from("groups").select("*");
+
+if(error)return;
+
+const box=document.getElementById("groups");
+box.innerHTML="";
+
+data.forEach(g=>{
+const div=document.createElement("div");
+div.className="box";
+div.textContent="👥 "+g.name;
+box.appendChild(div);
+});
+}
+
+db.auth.onAuthStateChange((event)=>{
+if(event==="SIGNED_IN"){
+setTimeout(checkUser,300);
+}
+});
+
+checkUser();
+</script>
+
+</body>
+</html>
